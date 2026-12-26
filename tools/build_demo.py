@@ -85,6 +85,8 @@ def main(out):
     bad = quality_problems(data)
     if bad:  # 数据源大面积失败（被限流、网络问题）：不覆盖输出目录，线上继续用上一份快照
         sys.exit("快照不完整，没有生成：\n  " + "\n  ".join(bad))
+    for w in optional_problems(data):  # 非核心数据缺失：照常发布，但在 GitHub 运行结果里显示黄色警告
+        print(("::warning::" if os.environ.get("GITHUB_ACTIONS") == "true" else "警告：") + w)
 
     shutil.rmtree(out, ignore_errors=True)
     shutil.copytree(os.path.join(ROOT, "static"), out, ignore=shutil.ignore_patterns("._*", ".DS_Store"))
@@ -114,6 +116,35 @@ def main(out):
     json.dump(data, open(os.path.join(out, "demo-data.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     size = os.path.getsize(os.path.join(out, "demo-data.json")) // 1024
     print(f"演示版已生成：{out}（{len(data)} 份接口数据，demo-data.json {size} KB）")
+
+
+OPTIONAL = (("/api/eia", lambda: s.eia(), "EIA 能源库存"), ("/api/macro", lambda: s.macro(), "宏观利率"),
+            ("/api/southbound", lambda: s.southbound(), "港股通南向资金"))
+
+
+def grouped(errs):
+    """{项: 错误} → “a、b、c：同一个错误；d：另一个错误”，同样的错误只写一次"""
+    by = {}
+    for k, e in errs.items():
+        by.setdefault(e, []).append(k)
+    return "；".join(f"{'、'.join(ks)}：{e}" for e, ks in by.items())
+
+
+def optional_problems(d):
+    """非核心数据（EIA、宏观、南向资金）缺了哪些：不拦发布，只给出警告文字"""
+    out = []
+    for key, _, name in OPTIONAL:
+        v = d.get(key) or {}
+        errs = v.get("errors") or {}
+        if v.get("error"):
+            out.append(f"{name}整项缺失：{v['error']}")
+        elif key == "/api/eia" and len(v.get("series") or []) < len(s.EIA_SERIES):
+            out.append(f"{name}缺 {len(s.EIA_SERIES) - len(v.get('series') or [])} 项（共 {len(s.EIA_SERIES)} 项）：" + grouped(errs))
+        elif key == "/api/southbound" and errs:
+            out.append(f"{name}有 {len(errs)} 个交易日没取到：" + grouped(dict(sorted(errs.items()))))
+        elif errs:
+            out.append(f"{name}缺 {len(errs)} 项：" + grouped(errs))
+    return out
 
 
 def quality_problems(d):
@@ -167,9 +198,11 @@ def record():
         data[f"corr|{days}"] = s.corr(days)
     print("COT / EIA / 宏观…")
     data["/api/cot"] = s.cot()
-    data["/api/eia"] = s.eia()
-    data["/api/macro"] = s.macro()
-    data["/api/southbound"] = s.southbound()
+    for key, fn, _ in OPTIONAL:  # 非核心数据整项取不到时也继续：记下错误，页面显示“暂时不可用”
+        try:
+            data[key] = fn()
+        except Exception as e:  # noqa: BLE001
+            data[key] = {"error": str(e)[:200]}
     print("新闻…")
     data["/api/news"] = s.news()
     data["/api/technews"] = s.tech_news()

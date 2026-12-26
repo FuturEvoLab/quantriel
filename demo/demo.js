@@ -58,7 +58,9 @@
     if (path === "/api/forecast") key = `forecast|${(u.searchParams.get("sym") || "").toUpperCase()}`;
     if (path === "/api/signals") key = `signals|${(u.searchParams.get("sym") || "").toUpperCase()}`;
     if (path === "/api/version") return reply({ ...data[key], started: Math.floor(Date.now() / 1000) }); // 不显示“代码已更新”提示条
-    return key in data ? reply(data[key]) : reply({ error: T.err }, 400);
+    if (!(key in data)) return reply({ error: T.err }, 400);
+    const v = data[key];  // 录制时整项取不到的数据（如 EIA）存成 { error }：和本地版一样按 400 返回，页面显示“暂时不可用”
+    return reply(v, v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 1 && "error" in v ? 400 : 200);
   };
 
   document.addEventListener("DOMContentLoaded", () => {

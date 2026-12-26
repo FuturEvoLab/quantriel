@@ -900,6 +900,7 @@ const PATTERNS = [
   [/^SEC 没有这个美股代码: (\S+)（港股内部人披露在 v2 计划中）$/, "SEC にこの米国株コードはありません: $1（香港株のインサイダー開示は v2 で対応予定）", "SEC has no such US ticker: $1 (HK insider disclosures are planned for v2)"],
   [/^13F 申报里没有持仓表: (.+)$/, "13F 届出に保有明細がありません: $1", "No information table in 13F filing: $1"],
   [/^CFTC 没有数据: (.+)$/, "CFTC のデータがありません: $1", "No CFTC data: $1"],
+  [/^(.*?)HTTP (\d{3})：(.+)$/, "$1HTTP $2：$3", "$1HTTP $2: $3"],  // 放在最后：更具体的句式先匹配；这里兜底单独出现的数据源错误，如 “HTTP 403：数据源拒绝访问”
 ];
 
 // 用户数据里偶尔出现的中文词 → 术语替换（只影响显示）
@@ -915,6 +916,21 @@ const GLOSSARY = [
   ["跌破目标价", "目標価格を下抜け", "Below target"],
   ["均线金叉", "ゴールデンクロス", "Golden cross"],
   ["均线死叉", "デッドクロス", "Death cross"],
+  // 数据源错误（server.py 的 http_reason() 等）：状态码后面的一句说明
+  ["：数据源拒绝访问", "：データ提供元がアクセスを拒否しました", ": the data source refused access"],
+  ["数据源拒绝访问", "データ提供元がアクセスを拒否しました", "The data source refused access"],
+  ["：数据源找不到这个地址", "：データ提供元にこのアドレスがありません", ": the data source has no such address"],
+  ["数据源找不到这个地址", "データ提供元にこのアドレスがありません", "The data source has no such address"],
+  ["：数据源限制了请求次数", "：データ提供元がリクエスト回数を制限しています", ": the data source is limiting requests"],
+  ["数据源限制了请求次数", "データ提供元がリクエスト回数を制限しています", "The data source is limiting requests"],
+  ["：数据源服务器出错", "：データ提供元のサーバーエラー", ": the data source had a server error"],
+  ["数据源服务器出错", "データ提供元のサーバーエラー", "The data source had a server error"],
+  ["：数据源返回了错误", "：データ提供元がエラーを返しました", ": the data source returned an error"],
+  ["数据源返回了错误", "データ提供元がエラーを返しました", "The data source returned an error"],
+  ["：数据源返回了网页而不是数据", "：データ提供元がデータではなくウェブページを返しました", ": the data source returned a web page instead of data"],
+  ["数据源返回了网页而不是数据", "データ提供元がデータではなくウェブページを返しました", "The data source returned a web page instead of data"],
+  ["：数据源返回的数据格式不正确", "：データ提供元のデータ形式が正しくありません", ": the data source returned data in an unexpected format"],
+  ["数据源返回的数据格式不正确", "データ提供元のデータ形式が正しくありません", "The data source returned data in an unexpected format"],
 ];
 GLOSSARY.sort((a, b) => b[0].length - a[0].length);
 

@@ -612,6 +612,41 @@ class EiaRetry(unittest.TestCase):
         self.assertEqual(sent[2], s.UA)
 
 
+class ReadableErrors(unittest.TestCase):
+    """数据源返回网页形式的错误页时，只留状态码和一句说明；这句说明在 i18n.js 里要有日文和英文"""
+    ACCESS_DENIED = b"<HTML><HEAD>\n<TITLE>Access Denied</TITLE>\n</HEAD><BODY><H1>Access Denied</H1>You don't have permission</BODY></HTML>"
+
+    def http_error(self, code, body):
+        import io
+        return s.urllib.error.HTTPError("https://api.eia.gov/v2/x", code, "x", {}, io.BytesIO(body))
+
+    def test_html_error_page_becomes_one_sentence(self):
+        import tempfile
+        old = s.DATA, s.CACHE
+        s.DATA = tempfile.mkdtemp()
+        s.CACHE = os.path.join(s.DATA, "cache")
+        s._eia_cooldown.clear()
+        try:
+            with mock.patch.object(s.urllib.request, "urlopen", side_effect=lambda req, timeout: (_ for _ in ()).throw(self.http_error(403, self.ACCESS_DENIED))):
+                d = s.eia()
+            self.assertEqual(d["series"], [])
+            self.assertEqual(set(d["errors"].values()), {"HTTP 403：数据源拒绝访问"})  # 5 个系列都缺，没有 HTML 代码
+        finally:
+            s.DATA, s.CACHE = old
+            s._eia_cooldown.clear()
+        with mock.patch.object(s.urllib.request, "urlopen", side_effect=lambda req, timeout: (_ for _ in ()).throw(self.http_error(400, b'{"error": "bad facet"}'))):
+            with self.assertRaises(s.ApiError) as cm:
+                s.http_get("https://api.eia.gov/v2/y", cache=False)
+        self.assertIn("bad facet", str(cm.exception))  # JSON 形式的错误说明照常保留
+
+    def test_every_reason_is_translated(self):
+        js = open(os.path.join(os.path.dirname(__file__), "..", "static", "i18n.js"), encoding="utf-8").read()
+        phrases = {s.http_reason(c) for c in (401, 403, 404, 410, 429, 500, 503, 418)} | {"数据源返回了网页而不是数据", "数据源返回的数据格式不正确"}
+        for zh in phrases:
+            self.assertIn(f'["{zh}", "', js)
+            self.assertIn(f'["：{zh}", "', js)
+
+
 class DemoQuality(unittest.TestCase):
     """定时发布在线演示前的检查：核心数据大面积缺失时不发布"""
     def test_quality_gate(self):
@@ -626,6 +661,34 @@ class DemoQuality(unittest.TestCase):
         self.assertEqual(bd.quality_problems(ok), [])
         blocked = {**ok, "/api/market": {"indices": [{"error": "429"}] * 7, "commods": [{"price": 1}] * 6}, "/api/news": {"items": []}}
         self.assertEqual(len(bd.quality_problems(blocked)), 2)  # 行情被限流、新闻源取不到
+
+    def test_missing_optional_data_still_builds_with_warning(self):
+        """EIA 全部取不到（例如 403）：核心数据齐全时照常生成，并在 GitHub 运行结果里打出 ::warning::"""
+        import contextlib
+        import importlib.util
+        import io
+        import tempfile
+        spec = importlib.util.spec_from_file_location("build_demo", os.path.join(os.path.dirname(__file__), "..", "tools", "build_demo.py"))
+        bd = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bd)
+        eia_err = {m["key"]: "HTTP 403：数据源拒绝访问" for m in s.EIA_SERIES}
+        data = {"generated": 1_790_000_000,
+                "/api/market": {"indices": [{"price": 1}] * 7, "commods": [{"price": 1}] * 6},
+                "/api/watchlist/refresh": [{"sym": "A"}] * 6,
+                "/api/news": {"items": [{}] * 40}, "/api/technews": {"items": [{}] * 40}, "/api/cot": {"markets": [{}] * 5},
+                **{f"detail|S{i}": {} for i in range(15)},
+                "/api/eia": {"series": [], "errors": eia_err, "demo": True},
+                "/api/macro": {"source": "yahoo", "items": [{}] * 4, "errors": {}},
+                "/api/southbound": {"error": "HKEX 南向资金数据暂时不可用"}}
+        out = os.path.join(tempfile.mkdtemp(), "site")
+        buf = io.StringIO()
+        with mock.patch.object(bd, "record", return_value=data), mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}), contextlib.redirect_stdout(buf):
+            bd.main(out)
+        log = buf.getvalue()
+        self.assertTrue(os.path.exists(os.path.join(out, "demo-data.json")))  # 照常生成
+        self.assertIn("::warning::EIA 能源库存缺 5 项（共 5 项）", log)
+        self.assertIn("::warning::港股通南向资金整项缺失", log)
+        self.assertNotIn("宏观利率", log)  # 宏观齐全，不报
 
 
 if __name__ == "__main__":

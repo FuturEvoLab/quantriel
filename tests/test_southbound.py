@@ -41,6 +41,9 @@ class Parse(unittest.TestCase):
         self.assertEqual(list(only_sh["links"]), ["sh"])
         self.assertIsNone(s.hkex_parse(file_text(link("SSE Southbound", "2026-10-01", 0, 0, [], trading=0))))
         self.assertIsNone(s.hkex_parse("   "))
+        with self.assertRaises(s.ApiError) as cm:  # 官方文件损坏：长度正常、内容全是 0 字节（2026-11-23 等 4 个交易日）
+            s.hkex_parse("\x00" * 8596)
+        self.assertIn("已损坏", str(cm.exception))
         with self.assertRaises(s.ApiError):
             s.hkex_parse("<html>not data</html>")
 

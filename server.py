@@ -211,6 +211,23 @@ def read_body(resp, limit=MAX_REMOTE_BYTES):
     return body
 
 
+def looks_like_html(text):
+    return bool(re.search(r"<\s*(!doctype|html|head|body|title)\b", text[:2000], re.I))
+
+
+def http_reason(code):
+    """HTTP 错误码对应的一句话说明（界面上由 i18n 词汇表翻成日文 / 英文）"""
+    if code in (401, 403):
+        return "数据源拒绝访问"
+    if code in (404, 410):
+        return "数据源找不到这个地址"
+    if code == 429:
+        return "数据源限制了请求次数"
+    if code >= 500:
+        return "数据源服务器出错"
+    return "数据源返回了错误"
+
+
 def http_get(url, headers=None, ttl=120, raw=False, timeout=30, cache=True):
     """cache=False：调用方自己缓存解析后的结果（如 Yahoo 行情），这里不再在内存里多存一份原始响应"""
     now = time.time()
@@ -230,10 +247,19 @@ def http_get(url, headers=None, ttl=120, raw=False, timeout=30, cache=True):
             msg = read_body(e, 64_000).decode("utf-8", "replace")
         except (ApiError, OSError):
             msg = ""
+        if not msg.strip() or looks_like_html(msg):  # 网页形式的错误页（Access Denied 等）：只留状态码和一句说明，不把 HTML 代码显示给用户
+            raise ApiError(f"HTTP {e.code}：{http_reason(e.code)}")
         raise ApiError(f"HTTP {e.code}: {msg[:160]}")
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         raise ApiError(f"网络错误: {getattr(e, 'reason', e)}")
-    data = body.decode("utf-8", "replace") if raw else json.loads(body.decode("utf-8"))
+    text = body.decode("utf-8", "replace")
+    if not raw:
+        try:
+            data = json.loads(text)
+        except ValueError:
+            raise ApiError("数据源返回了网页而不是数据" if looks_like_html(text) else f"数据源返回的数据格式不正确: {text[:80]}")
+    else:
+        data = text
     if cache:
         with _cache_lock:
             _cache[ckey] = (now, data)
@@ -2141,6 +2167,8 @@ def hkex_parse(text):
     """解析 data_tab_daily_YYYYMMDDe.js（`tabData = [...]`），只取两条南向通道"""
     if not text.strip():
         return None  # 偶尔有交易日返回空文件（数据还没补上），当作暂时没有数据
+    if not text.strip("\x00 \r\n\t"):  # 2026-11-23、11-27、12-03、12-16 的英文文件长度正常、内容全是 0 字节：官方文件损坏，不是解析错误
+        raise ApiError("HKEX 当天的数据文件已损坏（内容全是空字节）")
     i = text.find("[")
     if i < 0:
         raise ApiError("HKEX 返回格式异常")
