@@ -81,7 +81,7 @@ The demo in `docs/` is a static copy of the UI that answers its API calls from a
 python3 -m unittest discover tests
 ```
 
-There are 71 offline tests (no network, no notifications). GitHub Actions runs them on every push (Ubuntu with Python 3.9 and 3.12, and macOS).
+There are 81 offline tests (no network, no notifications). GitHub Actions runs them on every push (Ubuntu with Python 3.9 and 3.12, and macOS).
 
 ## Disclaimer and privacy
 

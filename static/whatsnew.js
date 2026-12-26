@@ -4,6 +4,27 @@
 
 const RELEASES = [
   {
+    v: "1.6.0", date: "2026-12-26", time: "10:12",
+    zh: [
+      "能源库存恢复：EIA 原油、汽油、馏分油、库欣、天然气库存和 EIA 新闻源之前被对方拒绝访问、显示为空，现在恢复正常；EIA 偶尔响应慢时会自动重试一次。",
+      "错误提示看得懂了：数据源拒绝访问或出错时，只显示状态码和一句说明（例如“HTTP 403：数据源拒绝访问”），不再把一整段网页代码显示出来。",
+      "键盘也能操作：行情卡片和自选、持仓、南向资金、13F 基金表格的行，可以用 Tab 选中、按 Enter 或空格打开详情；只有占位文字的输入框加了读屏说明。",
+      "南向资金：港交所个别交易日的数据文件损坏（11 月 23 日、27 日，12 月 3 日、16 日）时，说明是官方文件的问题，而不是笼统地报“格式异常”。",
+    ],
+    ja: [
+      "エネルギー在庫が復旧：EIA の原油・ガソリン・留出油・クッシング・天然ガス在庫と EIA ニュースは、先方にアクセスを拒否されて空になっていましたが、正常に表示されるようになりました。EIA の応答が遅いときは 1 回自動で再試行します。",
+      "わかりやすいエラー表示：データ提供元がアクセスを拒否したりエラーを返したりしたときは、ステータスコードと短い説明（例：「HTTP 403：データ提供元がアクセスを拒否しました」）だけを表示し、ウェブページのコードをそのまま出さないようにしました。",
+      "キーボードで操作：相場カードと、ウォッチリスト・保有・南向き資金・13F ファンドの表の行を Tab で選び、Enter またはスペースで詳細を開けます。プレースホルダーしかない入力欄にスクリーンリーダー用の説明を付けました。",
+      "南向き資金：香港取引所の一部の取引日（11 月 23 日・27 日、12 月 3 日・16 日）のデータファイルが壊れているとき、「形式異常」ではなく公式ファイルの問題であることを表示します。",
+    ],
+    en: [
+      "Energy inventories are back: EIA crude, gasoline, distillate, Cushing and natural gas stocks and the EIA news feed were blank because EIA refused our requests; they work again, and a slow EIA response is retried once.",
+      "Readable errors: when a data source refuses access or fails, you see the status code and one short sentence (for example \"HTTP 403: the data source refused access\") instead of a block of web-page code.",
+      "Keyboard access: market cards and the rows of the watchlist, portfolio, southbound and 13F fund tables can be selected with Tab and opened with Enter or Space, and placeholder-only inputs now have screen-reader labels.",
+      "Southbound flows: when HKEX's file for a trading day is damaged (November 23 and 27, December 3 and 16), the message says it is an official file problem instead of a generic format error.",
+    ],
+  },
+  {
     v: "1.5.6", date: "2026-11-15", time: "12:51",
     zh: [
       "设置：点击 API Key 一栏的标题或说明文字时会误触“删除”提示，现在只会把光标移到输入框。",
