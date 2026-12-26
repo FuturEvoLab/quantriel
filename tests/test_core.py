@@ -594,6 +594,23 @@ class EiaRetry(unittest.TestCase):
         finally:
             s.DATA, s.CACHE = old
 
+    def test_eia_requests_use_urllib_default_user_agent(self):
+        """EIA 拒绝 “Mozilla/5.0 (quantriel …)” 这个 UA（403），接受 urllib 自带的默认值；其他数据源不变"""
+        sent = []
+
+        class Resp:
+            headers = {}
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+        with mock.patch.object(s.urllib.request, "urlopen", side_effect=lambda req, timeout: sent.append(req.get_header("User-agent")) or Resp()), \
+                mock.patch.object(s, "read_body", return_value=b"{}"):
+            s.http_get("https://api.eia.gov/v2/petroleum/stoc/wstk/data/?api_key=X", cache=False)
+            s.http_get("https://www.eia.gov/rss/todayinenergy.xml", raw=True, cache=False)
+            s.http_get("https://query1.finance.yahoo.com/v8/finance/chart/AAPL", cache=False)
+        self.assertEqual(sent[:2], [f"Python-urllib/{sys.version_info.major}.{sys.version_info.minor}"] * 2)
+        self.assertNotIn("Mozilla", sent[0])
+        self.assertEqual(sent[2], s.UA)
+
 
 class DemoQuality(unittest.TestCase):
     """定时发布在线演示前的检查：核心数据大面积缺失时不发布"""

@@ -34,6 +34,15 @@ STATIC = os.path.join(ROOT, "static")
 DATA = os.path.join(ROOT, "data")
 CACHE = os.path.join(DATA, "cache")
 UA = "Mozilla/5.0 (quantriel local tool)"
+# EIA（api.eia.gov 和 www.eia.gov）会拒绝上面这个 User-Agent（HTTP 403），但接受 Python urllib 自带的默认值——
+# 这正是我们实际使用的程序库，所以对 EIA 如实报出它，不伪装成浏览器
+URLLIB_UA = f"Python-urllib/{sys.version_info.major}.{sys.version_info.minor}"
+URLLIB_UA_HOSTS = ("api.eia.gov", "www.eia.gov")
+
+
+def ua_for(url):
+    return URLLIB_UA if urllib.parse.urlparse(url).hostname in URLLIB_UA_HOSTS else UA
+
 
 POOL = ThreadPoolExecutor(max_workers=12)
 STARTED = time.time()
@@ -212,7 +221,7 @@ def http_get(url, headers=None, ttl=120, raw=False, timeout=30, cache=True):
             if hit and now - hit[0] < ttl:
                 return hit[1]
     # 请求 gzip：Yahoo 多年日线、EIA、SEC、RSS 这类 JSON / XML 文本通常能压缩到原来的 1/5 ~ 1/10
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*", "Accept-Encoding": "gzip", **(headers or {})})
+    req = urllib.request.Request(url, headers={"User-Agent": ua_for(url), "Accept": "*/*", "Accept-Encoding": "gzip", **(headers or {})})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             body = read_body(resp)

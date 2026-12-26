@@ -4,6 +4,7 @@
 
 ## 未发布
 
+- **EIA 恢复**：`api.eia.gov` 和 `www.eia.gov` 拒绝 `Mozilla/5.0 (quantriel local tool)` 这个 User-Agent（HTTP 403），改为对这两个域名如实使用 Python urllib 的默认 User-Agent（`ua_for()`）；能源库存和 EIA 新闻源恢复。其他数据源不变，不伪装成浏览器。
 - EIA 请求超时（天然气 6 年周数据有时 30 秒以上才响应）时重试一次，超时放宽到 45 秒；限流等 HTTP 错误不重试。
 - 键盘操作：行情卡片和自选 / 持仓 / 南向资金 / 13F 基金表格的行可以用 Tab 选中、Enter 或空格打开详情，选中时有明显的边框；只有占位文字的 6 个输入框加了 `aria-label`（屏幕阅读器能读出用途）。
 - GitHub Actions 升级到 checkout / setup-python / upload-artifact v7（Node 24，Node 20 已被 GitHub 弃用）；在线版在界面或演示代码推送到 main 时也会立即重新发布。
